@@ -20,7 +20,7 @@
       display: block;
       width: min(100%, 300px, 43vh);
       height: auto;
-      background: #385653;
+      background: #294340;
       box-shadow: 0 0 0 1px #496664;
       border-radius: 4px;
     }
@@ -65,7 +65,7 @@
   <main>
     <h1>Падающие блоки</h1>
     <div class="layout">
-      <canvas id="board" width="300" height="600" aria-label="Игровое поле, 10 на 20 клеток"></canvas>
+      <canvas id="board" tabindex="-1" width="300" height="600" aria-label="Игровое поле, 10 на 20 клеток"></canvas>
       <aside aria-label="Счёт и управление">
         <dl>
           <dt>Счёт</dt><dd id="score">0</dd>
@@ -76,6 +76,7 @@
           <figcaption>Следующая фигура</figcaption>
           <canvas id="next-piece" width="104" height="88" role="img" aria-label="Следующая фигура"></canvas>
         </figure>
+        <button id="pause" type="button">Пауза игры</button>
         <ul>
           <li><kbd>←</kbd> <kbd>→</kbd> — перемещение</li>
           <li><kbd>↑</kbd> — поворот против часовой стрелки</li>
@@ -126,6 +127,7 @@
     const canvas = document.querySelector('#board');
     const ctx = canvas.getContext('2d');
     const preview = document.querySelector('#next-piece');
+    const pauseButton = document.querySelector('#pause');
     const timer = document.querySelector('#timer');
     const previewCtx = preview.getContext('2d');
     const scoreDisplay = document.querySelector('#score');
@@ -142,6 +144,7 @@
     let score;
     let record = readRecord();
     let playing;
+    let pausedAt = null;
     let startedAt;
     let lastFall;
     let displayedSeconds;
@@ -286,6 +289,7 @@
 
     function endGame() {
       playing = false;
+      pauseButton.disabled = true;
       updateTimer(0);
       active = null;
       updateScore();
@@ -304,6 +308,9 @@
       nextType = drawFromBag();
       score = 0;
       playing = true;
+      pausedAt = null;
+      pauseButton.disabled = false;
+      pauseButton.textContent = 'Пауза игры';
       startedAt = performance.now();
       lastFall = startedAt;
       updateTimer(0);
@@ -329,7 +336,7 @@
     }
 
     function tick(now) {
-      if (playing) {
+      if (playing && pausedAt === null) {
         const seconds = Math.floor(Math.max(0, now - startedAt) / 1000);
         updateTimer(seconds);
         if (now - lastFall >= fallInterval(seconds)) {
@@ -342,7 +349,8 @@
     }
 
     document.addEventListener('keydown', event => {
-      if (!playing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!playing || pausedAt !== null || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === ' ' && event.target === pauseButton) return;
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) return;
       event.preventDefault();
       switch (event.key) {
@@ -360,6 +368,21 @@
       draw();
     });
 
+    pauseButton.addEventListener('click', () => {
+      if (!playing) return;
+      const now = performance.now();
+      if (pausedAt === null) {
+        pausedAt = now;
+        pauseButton.textContent = 'Продолжить игру';
+      } else {
+        const pausedDuration = now - pausedAt;
+        startedAt += pausedDuration;
+        lastFall += pausedDuration;
+        pausedAt = null;
+        pauseButton.textContent = 'Пауза игры';
+        canvas.focus();
+      }
+    });
     document.querySelector('#restart').addEventListener('click', startGame);
     document.querySelector('#close').addEventListener('click', () => {
       window.close();
